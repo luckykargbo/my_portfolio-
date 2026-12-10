@@ -15,6 +15,7 @@ import {
   StatusBanner,
 } from "@/features/admin/components/admin-form-fields";
 import { uploadFileToConvex } from "@/features/admin/lib/upload";
+import { removeImageBackground } from "@/features/admin/lib/remove-bg";
 
 type PubStatus = "draft" | "published" | "archived";
 
@@ -45,6 +46,7 @@ export function AlbumsPanel() {
 
   const [selectedAlbumId, setSelectedAlbumId] = useState<string>("");
   const [uploading, setUploading] = useState(false);
+  const [removeBgOnUpload, setRemoveBgOnUpload] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
     tone: "success" | "error";
     message: string;
@@ -120,15 +122,24 @@ export function AlbumsPanel() {
     let uploadedCount = 0;
 
     try {
-      for (const [idx, file] of Array.from(files).entries()) {
-        const { storageId, mediaType, mimeType, sizeBytes } =
-          await uploadFileToConvex(file, () => generateUploadUrl({}));
-
-        if (mediaType === "document") {
-          throw new Error(`Documents cannot be added to photo albums (${file.name}).`);
+      for (const [idx, rawFile] of Array.from(files).entries()) {
+        let fileToUpload = rawFile;
+        if (removeBgOnUpload && rawFile.type.startsWith("image/")) {
+          setStatusBanner({
+            tone: "success",
+            message: `Removing background from "${rawFile.name}"...`,
+          });
+          fileToUpload = await removeImageBackground(rawFile, rawFile.name);
         }
 
-        const baseTitle = file.name.replace(/\.[^.]+$/, "");
+        const { storageId, mediaType, mimeType, sizeBytes } =
+          await uploadFileToConvex(fileToUpload, () => generateUploadUrl({}));
+
+        if (mediaType === "document") {
+          throw new Error(`Documents cannot be added to photo albums (${rawFile.name}).`);
+        }
+
+        const baseTitle = rawFile.name.replace(/\.[^.]+$/, "");
         await createMediaRecord({
           title: baseTitle,
           type: mediaType,
@@ -294,7 +305,17 @@ export function AlbumsPanel() {
           </div>
 
           {selectedAlbumId ? (
-            <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink">
+                <input
+                  type="checkbox"
+                  checked={removeBgOnUpload}
+                  onChange={(e) => setRemoveBgOnUpload(e.target.checked)}
+                  className="h-4 w-4 accent-accent"
+                />
+                Remove Background (AI)
+              </label>
+
               <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-hover">
                 <input
                   type="file"
@@ -304,7 +325,7 @@ export function AlbumsPanel() {
                   disabled={uploading}
                   className="sr-only"
                 />
-                {uploading ? "Uploading..." : "Upload Photos / Videos"}
+                {uploading ? "Processing..." : "Upload Photos / Videos"}
               </label>
             </div>
           ) : null}

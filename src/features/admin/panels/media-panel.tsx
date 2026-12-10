@@ -14,6 +14,7 @@ import {
   StatusBanner,
 } from "@/features/admin/components/admin-form-fields";
 import { uploadFileToConvex } from "@/features/admin/lib/upload";
+import { removeImageBackground } from "@/features/admin/lib/remove-bg";
 
 export function MediaPanel() {
   const mediaPage = usePaginatedQuery(
@@ -31,6 +32,8 @@ export function MediaPanel() {
   const [filterType, setFilterType] = useState<"all" | "image" | "video" | "document">("all");
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [removeBgOnUpload, setRemoveBgOnUpload] = useState(false);
+  const [removingBgId, setRemovingBgId] = useState<Id<"media"> | null>(null);
   const [editingId, setEditingId] = useState<Id<"media"> | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [editAltText, setEditAltText] = useState("");
@@ -83,15 +86,25 @@ export function MediaPanel() {
   };
 
   const handleUploadNew = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const rawFile = event.target.files?.[0];
+    if (!rawFile) return;
 
     setUploading(true);
     setBanner(null);
     try {
+      let fileToUpload = rawFile;
+      const isImage = rawFile.type.startsWith("image/");
+      if (removeBgOnUpload && isImage) {
+        setBanner({
+          tone: "success",
+          message: "Removing image background in your browser (first run loads AI model)...",
+        });
+        fileToUpload = await removeImageBackground(rawFile, rawFile.name);
+      }
+
       const { storageId, mediaType, mimeType, sizeBytes } =
-        await uploadFileToConvex(file, () => generateUploadUrl({}));
-      const title = file.name.replace(/\.[^.]+$/, "");
+        await uploadFileToConvex(fileToUpload, () => generateUploadUrl({}));
+      const title = rawFile.name.replace(/\.[^.]+$/, "");
 
       await createMediaRecord({
         title,
@@ -105,7 +118,13 @@ export function MediaPanel() {
         sortOrder: mediaPage.results.length + 1,
       });
 
-      setBanner({ tone: "success", message: `Uploaded "${title}" to Convex Storage.` });
+      setBanner({
+        tone: "success",
+        message:
+          removeBgOnUpload && isImage
+            ? `Uploaded "${title}" with background removed (transparent PNG).`
+            : `Uploaded "${title}" to Convex Storage.`,
+      });
     } catch (err) {
       setBanner({
         tone: "error",
@@ -114,6 +133,49 @@ export function MediaPanel() {
     } finally {
       setUploading(false);
       event.target.value = "";
+    }
+  };
+
+  const handleRemoveExistingBg = async (
+    item: (typeof mediaPage.results)[number]
+  ) => {
+    if (!item.url || item.type !== "image") return;
+    setRemovingBgId(item._id);
+    setBanner({
+      tone: "success",
+      message: `Removing background from "${item.title}"...`,
+    });
+    try {
+      const cutoutFile = await removeImageBackground(item.url, item.title);
+      const { storageId, mimeType, sizeBytes } = await uploadFileToConvex(
+        cutoutFile,
+        () => generateUploadUrl({})
+      );
+      await updateMediaRecord({
+        id: item._id,
+        title: item.title,
+        altText: item.altText,
+        caption: item.caption,
+        albumId: item.albumId,
+        isPublic: item.isPublic,
+        status: item.status,
+        sortOrder: item.sortOrder,
+        replacementStorageId: storageId,
+        replacementMimeType: mimeType,
+        replacementSizeBytes: sizeBytes,
+      });
+      setBanner({
+        tone: "success",
+        message: `Removed background from "${item.title}" and saved transparent PNG!`,
+      });
+    } catch (err) {
+      setBanner({
+        tone: "error",
+        message:
+          err instanceof Error ? err.message : "Background removal failed.",
+      });
+    } finally {
+      setRemovingBgId(null);
     }
   };
 
@@ -180,16 +242,28 @@ export function MediaPanel() {
           </p>
         </div>
 
-        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-hover">
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,application/pdf"
-            onChange={handleUploadNew}
-            disabled={uploading}
-            className="sr-only"
-          />
-          {uploading ? "Uploading..." : "Upload File"}
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-medium text-ink">
+            <input
+              type="checkbox"
+              checked={removeBgOnUpload}
+              onChange={(e) => setRemoveBgOnUpload(e.target.checked)}
+              className="h-4 w-4 accent-accent"
+            />
+            Remove Background (AI)
+          </label>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white hover:bg-accent-hover">
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/avif,video/mp4,video/webm,application/pdf"
+              onChange={handleUploadNew}
+              disabled={uploading}
+              className="sr-only"
+            />
+            {uploading ? "Processing..." : "Upload File"}
+          </label>
+        </div>
       </div>
 
       {banner ? <StatusBanner tone={banner.tone} message={banner.message} /> : null}
@@ -349,6 +423,17 @@ export function MediaPanel() {
               >
                 Edit Name
               </Button>
+
+              {item.type === "image" && item.url ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  disabled={removingBgId === item._id}
+                  onClick={() => handleRemoveExistingBg(item)}
+                >
+                  {removingBgId === item._id ? "Removing BG..." : "Remove BG"}
+                </Button>
+              ) : null}
 
               {item.status !== "published" || !item.isPublic ? (
                 <Button
