@@ -18,6 +18,24 @@ function isDateExpired(expiresAt?: string): boolean {
   return Date.now() > Date.parse(`${expiresAt}T23:59:59`);
 }
 
+export const generateVoiceUploadUrl = mutation({
+  args: {},
+  handler: async (ctx) => {
+    return await ctx.storage.generateUploadUrl();
+  },
+});
+
+export const resolveVoiceUploadUrl = mutation({
+  args: { storageId: v.id("_storage") },
+  handler: async (ctx, args) => {
+    const url = await ctx.storage.getUrl(args.storageId);
+    if (!url) {
+      throw new Error("Could not resolve uploaded voice note URL.");
+    }
+    return { url };
+  },
+});
+
 export const listAdminInvitations = query({
   args: {},
   handler: async (ctx) => {
@@ -38,6 +56,7 @@ export const createInvitation = mutation({
     message: v.string(),
     secondPageMessage: v.optional(v.string()),
     photoUrls: v.array(v.string()),
+    voiceUrl: v.optional(v.string()),
     brandName: v.optional(v.string()),
     logoUrl: v.optional(v.string()),
     sender: v.string(),
@@ -75,6 +94,10 @@ export const createInvitation = mutation({
         message: assertNonEmptyText(args.message, "Message", 2, 600),
         secondPageMessage: args.secondPageMessage?.trim().slice(0, 400) || undefined,
         photoUrls: args.photoUrls.slice(0, 4),
+        voiceUrl:
+          args.voiceUrl && /^https?:\/\//i.test(args.voiceUrl.trim())
+            ? args.voiceUrl.trim().slice(0, 500)
+            : undefined,
         brandName: args.brandName?.trim().slice(0, 80) || undefined,
         logoUrl: args.logoUrl?.trim().slice(0, 300) || undefined,
         sender: assertNonEmptyText(args.sender, "Sender", 1, 80),
@@ -249,6 +272,7 @@ export const claimInvitation = mutation({
       message: row.message,
       secondPageMessage: row.secondPageMessage,
       photoUrls: row.photoUrls,
+      voiceUrl: row.voiceUrl,
       brandName: row.brandName,
       logoUrl: row.logoUrl,
       sender: row.sender,

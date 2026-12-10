@@ -258,6 +258,7 @@ export default defineSchema({
     message: v.string(),
     secondPageMessage: v.optional(v.string()),
     photoUrls: v.array(v.string()),
+    voiceUrl: v.optional(v.string()),
     brandName: v.optional(v.string()),
     logoUrl: v.optional(v.string()),
     sender: v.string(),

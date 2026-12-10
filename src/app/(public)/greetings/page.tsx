@@ -29,6 +29,7 @@ interface GreetingsPageProps {
     msg?: string;
     msg2?: string;
     photos?: string;
+    voice?: string;
     brand?: string;
     logo?: string;
     from?: string;
@@ -83,6 +84,10 @@ export default async function GreetingsPage({
     params.logo && /^https?:\/\//i.test(params.logo.trim())
       ? params.logo.trim()
       : undefined;
+  const voiceUrl =
+    params.voice && /^https?:\/\//i.test(params.voice.trim())
+      ? params.voice.trim()
+      : undefined;
 
   const cardData = {
     occasion: occasionKey,
@@ -93,6 +98,7 @@ export default async function GreetingsPage({
     message: params.msg?.slice(0, 500) || style.defaultMessage(year),
     secondPageMessage: params.msg2?.slice(0, 400),
     photoUrls,
+    voiceUrl,
     brandName: params.brand?.slice(0, 80),
     logoUrl,
     sender: params.from?.slice(0, 80) || "Lucky",

@@ -16,10 +16,12 @@ import {
   Send,
   Sparkles,
   Ticket,
+  Volume2,
 } from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { cn } from "@/lib/cn";
 import { useBackendStatus } from "@/components/providers/app-providers";
+import { VoiceNoteRecorder } from "@/components/shared/voice-note-recorder";
 import {
   createLightningEngine,
   prefersReducedMotion,
@@ -67,6 +69,7 @@ export interface GreetingCardData {
   message: string;
   secondPageMessage?: string;
   photoUrls?: string[];
+  voiceUrl?: string;
   brandName?: string;
   logoUrl?: string;
   sender: string;
@@ -234,6 +237,9 @@ export function buildGreetingShareUrl(
   if (data.secondPageMessage?.trim()) params.set("msg2", data.secondPageMessage.trim());
   if (data.photoUrls && data.photoUrls.length > 0) {
     params.set("photos", data.photoUrls.slice(0, 4).join(","));
+  }
+  if (data.voiceUrl && /^https?:\/\//i.test(data.voiceUrl.trim())) {
+    params.set("voice", data.voiceUrl.trim());
   }
   if (data.brandName?.trim()) params.set("brand", data.brandName.trim());
   if (data.logoUrl?.trim()) params.set("logo", data.logoUrl.trim());
@@ -469,6 +475,19 @@ export function GreetingCardVisual({
             </div>
           ) : null}
 
+          {data.voiceUrl ? (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="space-y-2 rounded-2xl border border-white/25 bg-black/30 p-3.5"
+            >
+              <div className="flex items-center gap-2 text-xs font-semibold text-white">
+                <Volume2 className={cn("h-4 w-4", style.accentText)} aria-hidden="true" />
+                Personal Voice Message from {data.sender || "Sender"}
+              </div>
+              <audio controls src={data.voiceUrl} className="h-9 w-full" />
+            </div>
+          ) : null}
+
           {data.eventDate || data.venue || data.ticketCode || data.expiresAt ? (
             <div className="grid gap-3 rounded-2xl border border-dashed border-white/25 bg-black/25 p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
               {data.eventDate ? (
@@ -555,6 +574,7 @@ export function SendToFriendBar({
   const [yourName, setYourName] = useState("");
   const [occasion, setOccasion] = useState<GreetingOccasion>(defaultOccasion);
   const [format, setFormat] = useState<GreetingFormat>(defaultFormat);
+  const [voiceUrl, setVoiceUrl] = useState("");
   const [copied, setCopied] = useState(false);
 
   const origin =
@@ -570,6 +590,7 @@ export function SendToFriendBar({
     recipient: friendName.trim() || "My Friend",
     title: style.defaultTitle(defaultYear),
     message: style.defaultMessage(defaultYear),
+    voiceUrl: voiceUrl || undefined,
     sender: yourName.trim() || "A Friend",
   });
   const waText = `${style.defaultTitle(defaultYear)} — Tap to open your interactive ${format === "gift-box" ? "gift box" : format === "storybook" ? "wish storybook" : "card"}: ${friendUrl}`;
@@ -645,6 +666,8 @@ export function SendToFriendBar({
         </AdminField>
       </div>
 
+      <VoiceNoteRecorder value={voiceUrl} onChange={setVoiceUrl} compact />
+
       <div className="flex flex-wrap gap-2.5">
         <a
           href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
@@ -693,6 +716,7 @@ function ConnectedIssuePassButton({
     message: string;
     secondPageMessage?: string;
     photoUrls: string[];
+    voiceUrl?: string;
     brandName?: string;
     logoUrl?: string;
     sender: string;
@@ -754,6 +778,7 @@ export function GreetingCardStudio() {
   const [sender, setSender] = useState("Lucky");
   const [secondPageMessage, setSecondPageMessage] = useState("");
   const [photoUrlsInput, setPhotoUrlsInput] = useState("");
+  const [voiceUrl, setVoiceUrl] = useState("");
   const [brandName, setBrandName] = useState("Lucky Studio");
   const [logoUrl, setLogoUrl] = useState("");
   const [eventDate, setEventDate] = useState("");
@@ -788,6 +813,7 @@ export function GreetingCardStudio() {
     message,
     secondPageMessage,
     photoUrls: parsedPhotos,
+    voiceUrl: voiceUrl || undefined,
     brandName,
     logoUrl: /^https?:\/\//i.test(logoUrl.trim()) ? logoUrl.trim() : undefined,
     sender,
@@ -998,6 +1024,8 @@ export function GreetingCardStudio() {
             </AdminField>
           </div>
 
+          <VoiceNoteRecorder value={voiceUrl} onChange={setVoiceUrl} />
+
           <div className="space-y-3 rounded-xl border border-line bg-surface/60 p-3.5">
             <div className="flex items-center gap-2 text-xs font-semibold text-ink">
               <Lock className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
@@ -1065,6 +1093,7 @@ export function GreetingCardStudio() {
                       OCCASION_STYLES[occasion].defaultMessage(year || "2027"),
                     secondPageMessage: secondPageMessage || undefined,
                     photoUrls: parsedPhotos,
+                    voiceUrl: voiceUrl || undefined,
                     brandName: brandName || undefined,
                     logoUrl: /^https?:\/\//i.test(logoUrl.trim())
                       ? logoUrl.trim()

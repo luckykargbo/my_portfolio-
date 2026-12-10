@@ -129,6 +129,7 @@ function ConnectedTrackedPass({ code }: { code: string }) {
         message: res.message,
         secondPageMessage: res.secondPageMessage,
         photoUrls: res.photoUrls,
+        voiceUrl: res.voiceUrl,
         brandName: res.brandName,
         logoUrl: res.logoUrl,
         sender: res.sender,
