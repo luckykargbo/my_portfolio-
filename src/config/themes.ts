@@ -23,7 +23,7 @@ export interface ThemeColors {
   border: string;
 }
 
-export type LayoutMode = "editorial" | "agentic-dark";
+export type LayoutMode = "editorial" | "agentic-dark" | "magazine-cutout";
 
 export type ThunderFigureMode = "auto" | "skull" | "robot" | "hacker";
 
@@ -149,7 +149,31 @@ export const FROSTED_GLASS_THEME: WebsiteThemeConfig = {
   },
 };
 
+export const MAGAZINE_CUTOUT_THEME: WebsiteThemeConfig = {
+  id: "magazine-cutout-editorial",
+  name: "Editorial Magazine · Cutout Over PORTFOLIO",
+  category: "editorial",
+  frameStyle: "editorial-border",
+  layoutMode: "magazine-cutout",
+  occasionBanner: "",
+  colors: {
+    canvas: "#F6EFE7",
+    surface: "#EFE5D9",
+    ink: "#2B1E14",
+    muted: "#6B5748",
+    accent: "#7C5233",
+    accentSoft: "#EADBC8",
+    border: "#DFCBB5",
+  },
+  thunderEffects: {
+    enabled: false,
+    globalSparks: false,
+    figureMode: "auto",
+  },
+};
+
 export const THEME_PRESETS: WebsiteThemeConfig[] = [
+  MAGAZINE_CUTOUT_THEME,
   AGENTIC_VIRAL_DARK_THEME,
   HACKER_TERMINAL_THEME,
   FROSTED_GLASS_THEME,

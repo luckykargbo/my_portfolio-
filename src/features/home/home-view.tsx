@@ -31,6 +31,7 @@ import { MotionReveal } from "@/components/shared/motion-reveal";
 import { SectionHeading } from "@/components/shared/section-heading";
 import { YouTubeWatchSection } from "@/components/shared/youtube-watch-section";
 import { AgenticHomeView } from "@/features/home/agentic-home-view";
+import { MagazineHomeView } from "@/features/home/magazine-home-view";
 import { buildMediaSlot } from "@/features/shared/public-helpers";
 import { DigitalStudioSection } from "@/three/scenes/digital-studio-section";
 
@@ -107,6 +108,26 @@ export function HomeView({ data }: { data?: HomeViewData }) {
   const previewAlbums = data?.previewAlbums ?? SEED_ALBUMS.slice(0, 3);
   const previewResources =
     data?.previewResources ?? SEED_LEARNING_RESOURCES.slice(0, 2);
+
+  if (theme.layoutMode === "magazine-cutout") {
+    return (
+      <MagazineHomeView
+        ownerDisplayName={ownerDisplayName}
+        eyebrow={eyebrow}
+        headline={headline}
+        intro={intro}
+        heroSlot={heroSlot}
+        primaryCtaLabel={primaryCtaLabel}
+        primaryCtaHref={primaryCtaHref}
+        secondaryCtaLabel={secondaryCtaLabel}
+        secondaryCtaHref={secondaryCtaHref}
+        featuredProjects={featuredProjects}
+        disciplines={disciplines}
+        technologies={technologies}
+        previewAlbums={previewAlbums}
+      />
+    );
+  }
 
   if (theme.layoutMode === "agentic-dark") {
     return (

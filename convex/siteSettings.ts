@@ -99,7 +99,11 @@ export const upsertThemeConfig = mutation({
     category: v.string(),
     frameStyle: v.string(),
     layoutMode: v.optional(
-      v.union(v.literal("editorial"), v.literal("agentic-dark"))
+      v.union(
+        v.literal("editorial"),
+        v.literal("agentic-dark"),
+        v.literal("magazine-cutout")
+      )
     ),
     glassMode: v.optional(v.boolean()),
     occasionBanner: v.optional(v.string()),

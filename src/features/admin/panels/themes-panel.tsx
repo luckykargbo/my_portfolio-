@@ -200,6 +200,7 @@ function ThemesEditor({
                 >
                   <option value="editorial">Editorial Studio (Classic / Holiday)</option>
                   <option value="agentic-dark">Agentic Build · Viral Dark Studio</option>
+                  <option value="magazine-cutout">Editorial Magazine · Cutout Over PORTFOLIO</option>
                 </AdminSelect>
               </AdminField>
 
