@@ -94,6 +94,19 @@ export const upsertProfile = mutation({
       ? (await ctx.db.patch(existing._id, payload), existing._id)
       : await ctx.db.insert("profile", payload);
 
+    // Ensure any portrait or resume media selected for the public profile is published & public
+    for (const mediaId of [args.portraitMediaId, args.resumeMediaId]) {
+      if (!mediaId) continue;
+      const mediaDoc = await ctx.db.get(mediaId);
+      if (mediaDoc && (mediaDoc.status !== "published" || !mediaDoc.isPublic)) {
+        await ctx.db.patch(mediaId, {
+          status: "published",
+          isPublic: true,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+
     await recordAuditEvent(ctx, {
       actorId: actor.authSubject,
       actorEmail: actor.email,

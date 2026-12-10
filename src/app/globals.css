@@ -166,17 +166,15 @@ h4,
 /* Glassmorphic UI Mode (toggled by Owner CMS or Visitor Header) */
 [data-glass-mode="true"] {
   background-image:
-    radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.22), transparent 45%),
-    radial-gradient(at 85% 20%, rgba(139, 92, 246, 0.18), transparent 45%),
-    radial-gradient(at 50% 85%, rgba(52, 120, 246, 0.16), transparent 50%);
+    radial-gradient(at 15% 15%, color-mix(in srgb, var(--accent-primary) 16%, transparent), transparent 45%),
+    radial-gradient(at 85% 20%, color-mix(in srgb, var(--accent-primary) 12%, transparent), transparent 45%);
   background-attachment: fixed;
 }
 
 [data-glass-mode="true"][data-color-mode="dark"] {
   background-image:
-    radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.18), transparent 45%),
-    radial-gradient(at 85% 20%, rgba(255, 45, 45, 0.16), transparent 45%),
-    radial-gradient(at 50% 85%, rgba(16, 185, 129, 0.14), transparent 50%);
+    radial-gradient(at 15% 15%, color-mix(in srgb, var(--accent-primary) 14%, transparent), transparent 45%),
+    radial-gradient(at 85% 20%, color-mix(in srgb, var(--accent-primary) 10%, transparent), transparent 45%);
 }
 
 [data-glass-mode="true"] .bg-surface,

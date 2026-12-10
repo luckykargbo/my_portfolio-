@@ -1,7 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "convex/react";
-import { Download, GraduationCap, Layers, Sparkles } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronUp,
+  Download,
+  GraduationCap,
+  Layers,
+  Sparkles,
+} from "lucide-react";
 import { api } from "../../../convex/_generated/api";
 import { SITE_CONFIG } from "@/config/site";
 import { SEED_TIMELINE, SUPPLIED_PHOTO_SLOTS } from "@/data/portfolio-seed";
@@ -23,6 +31,120 @@ export interface AboutViewData {
   timeline?: TimelineEntry[];
 }
 
+interface BioBlock {
+  kind: "heading" | "bullet" | "paragraph";
+  text: string;
+}
+
+function parseBiographyBlocks(raw: string): BioBlock[] {
+  return raw
+    .split(/\r?\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      if (/^[•\-*]\s+/.test(line)) {
+        return { kind: "bullet" as const, text: line.replace(/^[•\-*]\s+/, "") };
+      }
+      const isShortHeading =
+        line.length <= 64 &&
+        !/[.!?]$/.test(line) &&
+        !line.includes("http") &&
+        /^[A-Z]/.test(line);
+      if (isShortHeading) {
+        return { kind: "heading" as const, text: line };
+      }
+      return { kind: "paragraph" as const, text: line };
+    });
+}
+
+function OrganizedBiography({ text }: { text: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const blocks = parseBiographyBlocks(text);
+  const isLong = text.length > 420 || blocks.length > 2;
+  const visibleBlocks = expanded || !isLong ? blocks : blocks.slice(0, 2);
+
+  return (
+    <div className="space-y-4">
+      <div className="relative space-y-3.5">
+        {visibleBlocks.map((block, idx) => {
+          if (block.kind === "heading") {
+            return (
+              <h2
+                key={idx}
+                className="pt-2 font-display text-lg font-semibold text-ink sm:text-xl"
+              >
+                {block.text}
+              </h2>
+            );
+          }
+          if (block.kind === "bullet") {
+            const colonIdx = block.text.indexOf(":");
+            return (
+              <div
+                key={idx}
+                className="flex items-start gap-2.5 pl-1 text-sm leading-relaxed text-muted sm:text-base"
+              >
+                <span
+                  aria-hidden="true"
+                  className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                />
+                <p>
+                  {colonIdx > 0 && colonIdx < 55 ? (
+                    <>
+                      <strong className="font-semibold text-ink">
+                        {block.text.slice(0, colonIdx + 1)}
+                      </strong>
+                      {block.text.slice(colonIdx + 1)}
+                    </>
+                  ) : (
+                    block.text
+                  )}
+                </p>
+              </div>
+            );
+          }
+          return (
+            <p
+              key={idx}
+              className="text-base leading-relaxed text-muted sm:text-lg"
+            >
+              {block.text}
+            </p>
+          );
+        })}
+
+        {isLong && !expanded ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-canvas to-transparent"
+          />
+        ) : null}
+      </div>
+
+      {isLong ? (
+        <button
+          type="button"
+          onClick={() => setExpanded((prev) => !prev)}
+          aria-expanded={expanded}
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-4 py-2 text-xs font-semibold text-accent transition-colors hover:border-accent hover:bg-accent-soft sm:text-sm"
+        >
+          {expanded ? (
+            <>
+              Show Less
+              <ChevronUp className="h-4 w-4" aria-hidden="true" />
+            </>
+          ) : (
+            <>
+              Read More
+              <ChevronDown className="h-4 w-4" aria-hidden="true" />
+            </>
+          )}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /**
  * About page view covering biography, Limkokwing University education,
  * journey milestones, and initial Photo 2 & Photo 3 placements.
@@ -36,19 +158,17 @@ export function AboutView({ data }: { data?: AboutViewData }) {
   const timeline = data?.timeline ?? SEED_TIMELINE;
 
   return (
-    <div className="py-14 sm:py-20">
+    <div className="pt-10 pb-16 sm:pt-16 sm:pb-20">
       <Container className="space-y-16">
         {/* Biography Intro */}
-        <section className="grid items-center gap-10 lg:grid-cols-12">
+        <section className="grid items-start gap-10 lg:grid-cols-12">
           <div className="space-y-5 lg:col-span-7">
             <Badge variant="accent">About Me</Badge>
             <h1 className="font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               {name}
             </h1>
             {biography ? (
-              <p className="whitespace-pre-wrap text-base leading-relaxed text-muted sm:text-lg">
-                {biography}
-              </p>
+              <OrganizedBiography text={biography} />
             ) : (
               <>
                 <p className="text-base leading-relaxed text-muted sm:text-lg">
@@ -86,7 +206,7 @@ export function AboutView({ data }: { data?: AboutViewData }) {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:sticky lg:top-24 lg:col-span-5">
             <MediaSlot item={portraitSlot} />
           </div>
         </section>

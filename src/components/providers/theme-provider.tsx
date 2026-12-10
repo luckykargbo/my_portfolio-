@@ -47,7 +47,53 @@ export function useVisitorColorMode(): VisitorColorModeContextValue {
 }
 
 const VISITOR_COLOR_MODE_KEY = "portfolio_visitor_color_mode";
+const VISITOR_COLOR_THEME_SIG_KEY = "portfolio_visitor_color_theme_sig";
 const VISITOR_GLASS_MODE_KEY = "portfolio_visitor_glass_mode";
+const CACHED_LIVE_THEME_KEY = "portfolio_cached_live_theme";
+
+function themeSignature(theme: WebsiteThemeConfig): string {
+  return `${theme.id}:${theme.colors.canvas}:${theme.colors.accent}:${theme.layoutMode ?? "editorial"}`;
+}
+
+export function cacheLiveTheme(theme: WebsiteThemeConfig, resetVisitorOverrides = false) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(CACHED_LIVE_THEME_KEY, JSON.stringify(theme));
+    if (resetVisitorOverrides) {
+      window.localStorage.removeItem(VISITOR_COLOR_MODE_KEY);
+      window.localStorage.removeItem(VISITOR_COLOR_THEME_SIG_KEY);
+      window.localStorage.removeItem(VISITOR_GLASS_MODE_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readCachedLiveTheme(): WebsiteThemeConfig | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(CACHED_LIVE_THEME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<WebsiteThemeConfig>;
+    if (!parsed.colors?.accent || !parsed.colors?.canvas) return null;
+    return {
+      ...DEFAULT_THEME,
+      ...parsed,
+      colors: {
+        ...DEFAULT_THEME.colors,
+        ...parsed.colors,
+      },
+      thunderEffects: parsed.thunderEffects
+        ? {
+            ...DEFAULT_THUNDER_EFFECTS,
+            ...parsed.thunderEffects,
+          }
+        : DEFAULT_THUNDER_EFFECTS,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function isDarkHex(hex: string): boolean {
   const clean = hex.replace("#", "");
@@ -152,13 +198,21 @@ function ThemeCanvas({
   theme: WebsiteThemeConfig;
   children: ReactNode;
 }) {
+  const currentSig = themeSignature(theme);
   const themeDefaultMode: VisitorColorMode = isDarkHex(theme.colors.canvas)
     ? "dark"
     : "light";
-  const [overrideMode, setOverrideMode] = useState<VisitorColorMode | null>(() => {
+  const [overrideState, setOverrideState] = useState<{
+    mode: VisitorColorMode;
+    sig: string;
+  } | null>(() => {
     if (typeof window === "undefined") return null;
     const saved = window.localStorage.getItem(VISITOR_COLOR_MODE_KEY);
-    return saved === "dark" || saved === "light" ? saved : null;
+    const savedSig = window.localStorage.getItem(VISITOR_COLOR_THEME_SIG_KEY) ?? "";
+    if (saved === "dark" || saved === "light") {
+      return { mode: saved, sig: savedSig };
+    }
+    return null;
   });
   const [overrideGlass, setOverrideGlass] = useState<boolean | null>(() => {
     if (typeof window === "undefined") return null;
@@ -166,14 +220,20 @@ function ThemeCanvas({
     return saved === "true" ? true : saved === "false" ? false : null;
   });
 
-  const activeColorMode: VisitorColorMode = overrideMode ?? themeDefaultMode;
+  // Only honor a visitor dark/light override if it belongs to the currently active theme.
+  // If the owner publishes a new theme or color, the owner's chosen color takes precedence immediately.
+  const activeColorMode: VisitorColorMode =
+    overrideState && overrideState.sig === currentSig
+      ? overrideState.mode
+      : themeDefaultMode;
   const activeGlassMode: boolean = overrideGlass ?? Boolean(theme.glassMode);
 
   const toggleColorMode = () => {
     const next: VisitorColorMode = activeColorMode === "dark" ? "light" : "dark";
-    setOverrideMode(next);
+    setOverrideState({ mode: next, sig: currentSig });
     if (typeof window !== "undefined") {
       window.localStorage.setItem(VISITOR_COLOR_MODE_KEY, next);
+      window.localStorage.setItem(VISITOR_COLOR_THEME_SIG_KEY, currentSig);
     }
   };
 
@@ -190,13 +250,13 @@ function ThemeCanvas({
       ? theme.colors
       : activeColorMode === "dark"
         ? {
-            canvas: "#0B101D",
-            surface: "#131B2E",
-            ink: "#F1F5F9",
-            muted: "#94A3B8",
+            canvas: "#000000",
+            surface: "#0A0A0A",
+            ink: "#FFFFFF",
+            muted: "#A1A1AA",
             accent: theme.colors.accent,
-            accentSoft: "#1E293B",
-            border: "#22304A",
+            accentSoft: "#141414",
+            border: "#222222",
           }
         : {
             canvas: "#FFFFFF",
@@ -204,9 +264,24 @@ function ThemeCanvas({
             ink: "#172033",
             muted: "#657187",
             accent: theme.colors.accent,
-            accentSoft: "#EAF1FF",
+            accentSoft: "#F1F5F9",
             border: "#E3E8EF",
           };
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const root = document.documentElement;
+    root.style.setProperty("--bg-canvas", resolvedColors.canvas);
+    root.style.setProperty("--bg-surface", resolvedColors.surface);
+    root.style.setProperty("--bg-surface-elevated", resolvedColors.canvas);
+    root.style.setProperty("--text-primary", resolvedColors.ink);
+    root.style.setProperty("--text-secondary", resolvedColors.muted);
+    root.style.setProperty("--accent-primary", resolvedColors.accent);
+    root.style.setProperty("--accent-primary-hover", resolvedColors.accent);
+    root.style.setProperty("--accent-soft", resolvedColors.accentSoft);
+    root.style.setProperty("--border-subtle", resolvedColors.border);
+    root.style.colorScheme = activeColorMode;
+  }, [resolvedColors, activeColorMode]);
 
   const styleVars = {
     "--bg-canvas": resolvedColors.canvas,
@@ -266,7 +341,23 @@ function ThemeCanvas({
 
 function ConnectedThemeWrapper({ children }: { children: ReactNode }) {
   const settings = useQuery(api.siteSettings.getPublicSiteSettings);
-  const activeTheme = parseThemeFromSettings(settings) ?? DEFAULT_THEME;
+  const [cachedTheme] = useState<WebsiteThemeConfig | null>(() =>
+    readCachedLiveTheme()
+  );
+  const liveTheme = parseThemeFromSettings(settings);
+
+  useEffect(() => {
+    if (liveTheme) {
+      cacheLiveTheme(liveTheme, false);
+    }
+  }, [liveTheme]);
+
+  // While Convex is still loading on a refresh, keep the last cached live theme
+  // so the site never flashes back to default blue.
+  const activeTheme =
+    settings === undefined
+      ? (cachedTheme ?? DEFAULT_THEME)
+      : (liveTheme ?? DEFAULT_THEME);
   return <ThemeCanvas theme={activeTheme}>{children}</ThemeCanvas>;
 }
 

@@ -31,10 +31,56 @@ export function MediaPanel() {
   const [filterType, setFilterType] = useState<"all" | "image" | "video" | "document">("all");
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<Id<"media"> | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editAltText, setEditAltText] = useState("");
+  const [editCaption, setEditCaption] = useState("");
+  const [editAlbumId, setEditAlbumId] = useState("");
+  const [editStatus, setEditStatus] = useState<"draft" | "published" | "archived">("published");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [banner, setBanner] = useState<{
     tone: "success" | "error";
     message: string;
   } | null>(null);
+
+  const startEditing = (item: (typeof mediaPage.results)[number]) => {
+    setEditingId(item._id);
+    setEditTitle(item.title);
+    setEditAltText(item.altText);
+    setEditCaption(item.caption ?? "");
+    setEditAlbumId(item.albumId ?? "");
+    setEditStatus(item.status);
+    setBanner(null);
+  };
+
+  const handleSaveEdit = async (item: (typeof mediaPage.results)[number]) => {
+    setSavingEdit(true);
+    setBanner(null);
+    try {
+      await updateMediaRecord({
+        id: item._id,
+        title: editTitle.trim(),
+        altText: editAltText.trim() || `${editTitle.trim()} asset`,
+        caption: editCaption.trim() || undefined,
+        albumId: editAlbumId ? (editAlbumId as Id<"albums">) : undefined,
+        isPublic: editStatus === "published",
+        status: editStatus,
+        sortOrder: item.sortOrder,
+      });
+      setEditingId(null);
+      setBanner({
+        tone: "success",
+        message: `Updated "${editTitle.trim()}" (${editStatus}).`,
+      });
+    } catch (err) {
+      setBanner({
+        tone: "error",
+        message: err instanceof Error ? err.message : "Failed to update media.",
+      });
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleUploadNew = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -196,26 +242,168 @@ export function MediaPanel() {
                 </div>
               )}
 
-              <div className="space-y-1">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="truncate font-display text-sm font-semibold text-ink">
-                    {item.title}
-                  </p>
-                  <Badge variant={item.status === "published" ? "accent" : "neutral"}>
-                    {item.status}
-                  </Badge>
+              {editingId === item._id ? (
+                <div className="space-y-3 rounded-xl border border-line bg-surface/60 p-3">
+                  <AdminField id={`edit-title-${item._id}`} label="Picture Name">
+                    <AdminInput
+                      id={`edit-title-${item._id}`}
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      placeholder="e.g. Portrait in Freetown"
+                      required
+                    />
+                  </AdminField>
+                  <AdminField id={`edit-alt-${item._id}`} label="Alt Text">
+                    <AdminInput
+                      id={`edit-alt-${item._id}`}
+                      value={editAltText}
+                      onChange={(e) => setEditAltText(e.target.value)}
+                      placeholder="Short description of the photo"
+                    />
+                  </AdminField>
+                  <AdminField id={`edit-caption-${item._id}`} label="Caption (Optional)">
+                    <AdminInput
+                      id={`edit-caption-${item._id}`}
+                      value={editCaption}
+                      onChange={(e) => setEditCaption(e.target.value)}
+                      placeholder="Optional caption shown below photo"
+                    />
+                  </AdminField>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <AdminField id={`edit-album-${item._id}`} label="Gallery Album">
+                      <AdminSelect
+                        id={`edit-album-${item._id}`}
+                        value={editAlbumId}
+                        onChange={(e) => setEditAlbumId(e.target.value)}
+                      >
+                        <option value="">No album</option>
+                        {albums?.map((a) => (
+                          <option key={a._id} value={a._id}>
+                            {a.title}
+                          </option>
+                        ))}
+                      </AdminSelect>
+                    </AdminField>
+                    <AdminField id={`edit-status-${item._id}`} label="Visibility">
+                      <AdminSelect
+                        id={`edit-status-${item._id}`}
+                        value={editStatus}
+                        onChange={(e) =>
+                          setEditStatus(
+                            e.target.value as "draft" | "published" | "archived"
+                          )
+                        }
+                      >
+                        <option value="published">Published (Live)</option>
+                        <option value="draft">Draft (Hidden)</option>
+                        <option value="archived">Archived (Hidden)</option>
+                      </AdminSelect>
+                    </AdminField>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <Button
+                      size="sm"
+                      disabled={savingEdit}
+                      onClick={() => handleSaveEdit(item)}
+                    >
+                      {savingEdit ? "Saving..." : "Save Changes"}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => setEditingId(null)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
                 </div>
-                <p className="text-xs text-muted">Alt: {item.altText}</p>
-                {item.albumId ? (
-                  <p className="text-xs text-muted">
-                    Album:{" "}
-                    {albums?.find((a) => a._id === item.albumId)?.title ?? "Assigned"}
-                  </p>
-                ) : null}
-              </div>
+              ) : (
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate font-display text-sm font-semibold text-ink">
+                      {item.title}
+                    </p>
+                    <Badge variant={item.status === "published" && item.isPublic ? "accent" : "neutral"}>
+                      {item.status === "published" && item.isPublic ? "live" : item.status}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-muted">Alt: {item.altText}</p>
+                  {item.caption ? (
+                    <p className="text-xs text-muted">Caption: {item.caption}</p>
+                  ) : null}
+                  {item.albumId ? (
+                    <p className="text-xs text-muted">
+                      Album:{" "}
+                      {albums?.find((a) => a._id === item.albumId)?.title ?? "Assigned"}
+                    </p>
+                  ) : null}
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => startEditing(item)}
+              >
+                Edit Name
+              </Button>
+
+              {item.status !== "published" || !item.isPublic ? (
+                <Button
+                  size="sm"
+                  onClick={async () => {
+                    setBanner(null);
+                    try {
+                      await updateMediaRecord({
+                        id: item._id,
+                        title: item.title,
+                        altText: item.altText,
+                        caption: item.caption,
+                        albumId: item.albumId,
+                        isPublic: true,
+                        status: "published",
+                        sortOrder: item.sortOrder,
+                      });
+                      setBanner({
+                        tone: "success",
+                        message: `Published "${item.title}" — it is now visible on your website.`,
+                      });
+                    } catch (err) {
+                      setBanner({
+                        tone: "error",
+                        message: err instanceof Error ? err.message : "Publish failed.",
+                      });
+                    }
+                  }}
+                >
+                  Publish Live
+                </Button>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={async () => {
+                    setBanner(null);
+                    try {
+                      await deleteOrArchiveMedia({
+                        id: item._id as Id<"media">,
+                        permanent: false,
+                      });
+                      setBanner({ tone: "success", message: `Archived "${item.title}".` });
+                    } catch (err) {
+                      setBanner({
+                        tone: "error",
+                        message: err instanceof Error ? err.message : "Archive failed.",
+                      });
+                    }
+                  }}
+                >
+                  Archive
+                </Button>
+              )}
+
               <label className="inline-flex cursor-pointer items-center rounded-lg border border-line px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-surface">
                 <input
                   type="file"
@@ -225,28 +413,6 @@ export function MediaPanel() {
                 />
                 Replace
               </label>
-
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={async () => {
-                  setBanner(null);
-                  try {
-                    await deleteOrArchiveMedia({
-                      id: item._id as Id<"media">,
-                      permanent: false,
-                    });
-                    setBanner({ tone: "success", message: `Archived "${item.title}".` });
-                  } catch (err) {
-                    setBanner({
-                      tone: "error",
-                      message: err instanceof Error ? err.message : "Archive failed.",
-                    });
-                  }
-                }}
-              >
-                Archive
-              </Button>
 
               <Button
                 size="sm"

@@ -27,6 +27,7 @@ import {
   StatusBanner,
 } from "@/features/admin/components/admin-form-fields";
 import {
+  cacheLiveTheme,
   parseThemeFromSettings,
   setLocalPreviewTheme,
 } from "@/components/providers/theme-provider";
@@ -679,6 +680,7 @@ export function ConnectedThemesPanel() {
           colors: theme.colors,
           thunderEffects: theme.thunderEffects ?? DEFAULT_THUNDER_EFFECTS,
         });
+        cacheLiveTheme(theme, true);
       }}
     />
   );

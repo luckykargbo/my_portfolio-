@@ -21,8 +21,10 @@ import { buildMediaSlot } from "@/features/shared/public-helpers";
  */
 export function GalleryView({
   albums = SEED_ALBUMS,
+  itemCounts,
 }: {
   albums?: AlbumSummary[];
+  itemCounts?: Record<string, number>;
 }) {
   const categories = [
     "All",
@@ -102,8 +104,10 @@ export function GalleryView({
                         {album.categoryLabel}
                       </span>
                       <span className="text-xs text-muted">
-                        {album.items.length}{" "}
-                        {album.items.length === 1 ? "item" : "items"}
+                        {itemCounts?.[album.slug] ?? album.items.length}{" "}
+                        {(itemCounts?.[album.slug] ?? album.items.length) === 1
+                          ? "item"
+                          : "items"}
                       </span>
                     </div>
                     <h2 className="font-display text-lg font-semibold text-ink">
@@ -163,7 +167,12 @@ function ConnectedGalleryView() {
         }))
       : SEED_ALBUMS;
 
-  return <GalleryView albums={albums} />;
+  const itemCounts: Record<string, number> | undefined =
+    rows && rows.length > 0
+      ? Object.fromEntries(rows.map((a) => [a.slug, a.itemCount]))
+      : undefined;
+
+  return <GalleryView albums={albums} itemCounts={itemCounts} />;
 }
 
 export function DynamicGalleryView() {

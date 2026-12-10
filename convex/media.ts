@@ -1,6 +1,6 @@
 import { paginationOptsValidator } from "convex/server";
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { mediaTypeValidator, publicationStatusValidator } from "./schema";
 import { requireAdmin } from "./lib/auth";
 import {
@@ -247,5 +247,19 @@ export const deleteOrArchiveMedia = mutation({
     });
 
     return { archived: false, deleted: true };
+  },
+});
+
+export const restoreMediaInternal = internalMutation({
+  args: { id: v.id("media") },
+  handler: async (ctx, args) => {
+    const existing = await ctx.db.get(args.id);
+    if (!existing) throw new Error("Media record not found.");
+    await ctx.db.patch(args.id, {
+      status: "published",
+      isPublic: true,
+      updatedAt: Date.now(),
+    });
+    return { restored: true, title: existing.title };
   },
 });

@@ -20,25 +20,34 @@ export const listPublishedAlbums = query({
       albums
         .filter((album) => album.visible)
         .map(async (album) => {
-          const coverDoc = album.coverMediaId
-            ? await ctx.db.get(album.coverMediaId)
-            : null;
-          const coverUrl =
-            coverDoc &&
-            coverDoc.isPublic &&
-            coverDoc.status === "published" &&
-            coverDoc.storageId
-              ? await ctx.storage.getUrl(coverDoc.storageId)
-              : null;
-
           const items = await ctx.db
             .query("media")
             .withIndex("by_album_order", (q) => q.eq("albumId", album._id))
             .collect();
 
-          const publicCount = items.filter(
-            (item) => item.isPublic && item.status === "published"
-          ).length;
+          const publicItems = items.filter(
+            (item) => item.isPublic && item.status === "published" && item.storageId
+          );
+
+          const coverDoc = album.coverMediaId
+            ? await ctx.db.get(album.coverMediaId)
+            : null;
+          const explicitCover =
+            coverDoc &&
+            coverDoc.isPublic &&
+            coverDoc.status === "published" &&
+            coverDoc.storageId
+              ? coverDoc
+              : null;
+          const fallbackCover =
+            explicitCover ??
+            publicItems.find((item) => item.type === "image") ??
+            publicItems[0] ??
+            null;
+          const coverUrl =
+            fallbackCover && fallbackCover.storageId
+              ? await ctx.storage.getUrl(fallbackCover.storageId)
+              : null;
 
           return {
             _id: album._id,
@@ -47,8 +56,8 @@ export const listPublishedAlbums = query({
             description: album.description,
             categoryLabel: album.categoryLabel,
             coverUrl,
-            coverAlt: coverDoc?.altText ?? null,
-            itemCount: publicCount,
+            coverAlt: fallbackCover?.altText ?? null,
+            itemCount: publicItems.length,
             sortOrder: album.sortOrder,
           };
         })
@@ -142,6 +151,17 @@ export const createAlbum = mutation({
       updatedAt: now,
     });
 
+    if (args.coverMediaId && args.status === "published") {
+      const coverDoc = await ctx.db.get(args.coverMediaId);
+      if (coverDoc && (coverDoc.status !== "published" || !coverDoc.isPublic)) {
+        await ctx.db.patch(args.coverMediaId, {
+          status: "published",
+          isPublic: true,
+          updatedAt: Date.now(),
+        });
+      }
+    }
+
     await recordAuditEvent(ctx, {
       actorId: actor.authSubject,
       actorEmail: actor.email,
@@ -194,6 +214,17 @@ export const updateAlbum = mutation({
       sortOrder: args.sortOrder,
       updatedAt: Date.now(),
     });
+
+    if (args.coverMediaId && args.status === "published") {
+      const coverDoc = await ctx.db.get(args.coverMediaId);
+      if (coverDoc && (coverDoc.status !== "published" || !coverDoc.isPublic)) {
+        await ctx.db.patch(args.coverMediaId, {
+          status: "published",
+          isPublic: true,
+          updatedAt: Date.now(),
+        });
+      }
+    }
 
     await recordAuditEvent(ctx, {
       actorId: actor.authSubject,
