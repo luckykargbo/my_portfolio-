@@ -345,6 +345,8 @@ const AI_SCOPE_OPTIONS = [
   { value: "read:portfolio", label: "Read Portfolio (Summary & Projects)" },
   { value: "write:themes", label: "Change Themes, GUI Layout & Thunder FX" },
   { value: "write:content", label: "Update Homepage Copy" },
+  { value: "write:projects", label: "Create Projects" },
+  { value: "write:albums", label: "Create Photo Albums" },
   { value: "write:youtube", label: "Manage YouTube Videos" },
 ] as const;
 
@@ -408,28 +410,38 @@ function AiAgentKeysManager() {
     }
   };
 
-  const endpointUrl =
+  const originUrl =
     typeof window !== "undefined"
-      ? `${window.location.origin}/api/agent/v1`
-      : "https://lucky-personal-portfolio.netlify.app/api/agent/v1";
+      ? window.location.origin
+      : "https://lucky-personal-portfolio.netlify.app";
+  const endpointUrl = `${originUrl}/api/agent/v1`;
+  const mcpUrl = `${originUrl}/api/mcp`;
+  const openApiUrl = `${originUrl}/api/agent/openapi.json`;
 
   return (
     <Card className="space-y-5">
       <div className="flex items-start gap-2.5">
         <Bot className="mt-0.5 h-5 w-5 text-accent" aria-hidden="true" />
-        <div>
+        <div className="min-w-0 space-y-2">
           <h3 className="font-display text-lg font-semibold text-ink">
-            AI Agent Access Keys (Owner Only)
+            Universal AI Agent Access Keys (Owner Only)
           </h3>
           <p className="text-xs text-muted">
-            Generate scoped API keys to grant any AI assistant (Claude, ChatGPT,
-            Gemini, Cursor, or custom agents) permission to inspect or update
-            your site via{" "}
-            <code className="rounded bg-surface px-1 py-0.5 font-mono text-[11px] text-ink">
-              {endpointUrl}
-            </code>
-            . Keys are stored as SHA-256 hashes and can be revoked in one click.
+            Grant scoped access to <strong>Claude</strong>, <strong>Claude Code</strong>,{" "}
+            <strong>ChatGPT</strong>, <strong>Gemini</strong>, <strong>Antigravity</strong>,{" "}
+            <strong>Cursor</strong>, or any custom AI using SHA-256 hashed Bearer keys:
           </p>
+          <div className="space-y-1 rounded-xl border border-line bg-surface/70 p-2.5 font-mono text-[11px] text-ink">
+            <p className="truncate">
+              <span className="text-muted">Remote MCP:</span> {mcpUrl}
+            </p>
+            <p className="truncate">
+              <span className="text-muted">OpenAPI Spec:</span> {openApiUrl}
+            </p>
+            <p className="truncate">
+              <span className="text-muted">REST API:</span> {endpointUrl}
+            </p>
+          </div>
         </div>
       </div>
 

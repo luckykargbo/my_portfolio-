@@ -5,6 +5,7 @@ import {
   assertNonEmptyText,
   assertSafeUrl,
   assertValidHexColor,
+  assertValidSlug,
   recordAuditEvent,
 } from "./lib/validators";
 
@@ -13,6 +14,8 @@ export const ALLOWED_AGENT_SCOPES = new Set([
   "write:themes",
   "write:content",
   "write:youtube",
+  "write:projects",
+  "write:albums",
 ]);
 
 const ALLOWED_FRAME_STYLES = new Set([
@@ -247,6 +250,8 @@ export const executeAgentRequest = mutation({
           "toggle_thunder",
           "update_homepage_copy",
           "upsert_youtube_videos",
+          "create_project",
+          "create_album",
         ],
       };
     }
@@ -466,6 +471,143 @@ export const executeAgentRequest = mutation({
       });
 
       return { ok: true, count: sanitized.length };
+    }
+
+    if (args.action === "create_project") {
+      if (!hasScope("write:projects")) {
+        throw new Error("FORBIDDEN: Key lacks write:projects scope.");
+      }
+
+      const slug = assertValidSlug(String(payload.slug ?? ""));
+      const existing = await ctx.db
+        .query("projects")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .unique();
+      if (existing) {
+        throw new Error(`BAD_REQUEST: Project slug "${slug}" already exists.`);
+      }
+
+      const status =
+        payload.status === "published" || payload.status === "archived"
+          ? payload.status
+          : "draft";
+      const projectType =
+        payload.projectType === "flagship" ||
+        payload.projectType === "collaboration" ||
+        payload.projectType === "experiment"
+          ? payload.projectType
+          : "independent";
+
+      const allowedCategories = new Set([
+        "web",
+        "mobile",
+        "full-stack",
+        "data",
+        "design",
+        "security",
+      ]);
+      const category = (
+        allowedCategories.has(String(payload.category))
+          ? String(payload.category)
+          : "web"
+      ) as "web" | "mobile" | "full-stack" | "data" | "design" | "security";
+
+      const id = await ctx.db.insert("projects", {
+        title: assertNonEmptyText(String(payload.title ?? ""), "Title", 2, 120),
+        slug,
+        summary: assertNonEmptyText(String(payload.summary ?? ""), "Summary", 6, 300),
+        description: assertNonEmptyText(
+          String(payload.description ?? payload.summary ?? ""),
+          "Description",
+          6,
+          6000
+        ),
+        category,
+        projectType,
+        ownerContribution: assertNonEmptyText(
+          String(payload.ownerContribution ?? "Architecture and full-stack implementation"),
+          "Contribution",
+          4,
+          400
+        ),
+        collaborationNote: payload.teamDetails
+          ? String(payload.teamDetails).trim().slice(0, 300)
+          : undefined,
+        technologies: Array.isArray(payload.technologies)
+          ? payload.technologies.map((t: unknown) => String(t).trim()).filter(Boolean).slice(0, 15)
+          : [],
+        mediaIds: [],
+        liveUrl: payload.liveUrl ? assertSafeUrl(String(payload.liveUrl), false) : undefined,
+        repoUrl: payload.githubUrl ? assertSafeUrl(String(payload.githubUrl), false) : undefined,
+        featured: Boolean(payload.featured),
+        status,
+        sortOrder: Number(payload.sortOrder ?? 10),
+        updatedAt: now,
+      });
+
+      await recordAuditEvent(ctx, {
+        actorId: `agent:${keyDoc._id}`,
+        actorEmail: `ai-agent:${keyDoc.name}`,
+        action: "agent.project_created",
+        entityType: "projects",
+        entityId: id,
+        summary: `${slug} (${status})`,
+      });
+
+      return { ok: true, id, slug, status };
+    }
+
+    if (args.action === "create_album") {
+      if (!hasScope("write:albums")) {
+        throw new Error("FORBIDDEN: Key lacks write:albums scope.");
+      }
+
+      const slug = assertValidSlug(String(payload.slug ?? ""));
+      const existing = await ctx.db
+        .query("albums")
+        .withIndex("by_slug", (q) => q.eq("slug", slug))
+        .unique();
+      if (existing) {
+        throw new Error(`BAD_REQUEST: Album slug "${slug}" already exists.`);
+      }
+
+      const status =
+        payload.status === "published" || payload.status === "archived"
+          ? payload.status
+          : "published";
+
+      const id = await ctx.db.insert("albums", {
+        title: assertNonEmptyText(String(payload.title ?? ""), "Title", 2, 120),
+        slug,
+        description: assertNonEmptyText(
+          String(payload.description ?? "Photography album"),
+          "Description",
+          4,
+          1000
+        ),
+        categoryLabel: assertNonEmptyText(
+          String(payload.categoryLabel ?? "Personal Highlights"),
+          "Category",
+          2,
+          60
+        ),
+        visible: payload.visible !== false,
+        status,
+        sortOrder: Number(payload.sortOrder ?? 10),
+        createdAt: now,
+        updatedAt: now,
+      });
+
+      await recordAuditEvent(ctx, {
+        actorId: `agent:${keyDoc._id}`,
+        actorEmail: `ai-agent:${keyDoc.name}`,
+        action: "agent.album_created",
+        entityType: "albums",
+        entityId: id,
+        summary: `${slug} (${status})`,
+      });
+
+      return { ok: true, id, slug, status };
     }
 
     throw new Error(`BAD_REQUEST: Unsupported action "${args.action}".`);
