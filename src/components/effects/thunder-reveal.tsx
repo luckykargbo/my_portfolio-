@@ -102,6 +102,17 @@ export function ThunderReveal({ children, variant = "skull", className }: Thunde
     }, TAP_REVEAL_MS);
   };
 
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    setActive(true);
+    strikeAt(event.clientX, event.clientY);
+    if (tapTimerRef.current) clearTimeout(tapTimerRef.current);
+    tapTimerRef.current = setTimeout(() => {
+      const hovering = wrapRef.current?.matches(":hover") ?? false;
+      if (!hovering) setActive(false);
+    }, TAP_REVEAL_MS);
+  };
+
   const Figure =
     variant === "hacker"
       ? HologramHacker
@@ -116,7 +127,12 @@ export function ThunderReveal({ children, variant = "skull", className }: Thunde
       onPointerEnter={handlePointerEnter}
       onPointerLeave={handlePointerLeave}
       onClick={handleClick}
-      className={cn("thunder-reveal relative cursor-crosshair select-none", className)}
+      onContextMenu={handleContextMenu}
+      onDragStart={(event) => event.preventDefault()}
+      className={cn(
+        "thunder-reveal relative cursor-crosshair select-none [-webkit-touch-callout:none]",
+        className
+      )}
     >
       <div
         className={cn(
@@ -126,6 +142,14 @@ export function ThunderReveal({ children, variant = "skull", className }: Thunde
       >
         {children}
       </div>
+
+      {/* Transparent shield over the image so right-click and mobile long-press never hit the raw <img> */}
+      <div
+        aria-hidden="true"
+        onContextMenu={(event) => event.preventDefault()}
+        onDragStart={(event) => event.preventDefault()}
+        className="absolute inset-0 z-[5] select-none [-webkit-touch-callout:none]"
+      />
 
       <div
         aria-hidden="true"

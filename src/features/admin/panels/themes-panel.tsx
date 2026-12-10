@@ -32,6 +32,7 @@ import {
   setLocalPreviewTheme,
 } from "@/components/providers/theme-provider";
 import { GreetingCardStudio } from "@/components/shared/greeting-card-studio";
+import { ChristmasCenterpiece } from "@/components/effects/christmas-scene-overlay";
 
 const CATEGORY_TABS: { label: string; value: "all" | ThemeCategory }[] = [
   { label: "All Templates", value: "all" },
@@ -475,7 +476,13 @@ function ThemesEditor({
               draft.frameStyle === "editorial-border" && "border-t-4"
             )}
           >
-            {draft.occasionBanner ? (
+            {draft.category === "christmas" ? (
+              <ChristmasCenterpiece
+                compact
+                bannerText={draft.occasionBanner}
+                className="rounded-none border-b"
+              />
+            ) : draft.occasionBanner ? (
               <div
                 style={{
                   backgroundColor: draft.colors.accentSoft,

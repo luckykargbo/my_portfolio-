@@ -4,6 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type CSSProperties,
   type ReactNode,
@@ -19,6 +20,10 @@ import {
 } from "@/config/themes";
 import { cn } from "@/lib/cn";
 import { useBackendStatus } from "@/components/providers/app-providers";
+import {
+  ChristmasCenterpiece,
+  ChristmasSnowfall,
+} from "@/components/effects/christmas-scene-overlay";
 
 const ThemeConfigContext = createContext<WebsiteThemeConfig>(DEFAULT_THEME);
 
@@ -245,28 +250,31 @@ function ThemeCanvas({
     }
   };
 
-  const resolvedColors =
-    activeColorMode === themeDefaultMode
-      ? theme.colors
-      : activeColorMode === "dark"
-        ? {
-            canvas: "#000000",
-            surface: "#0A0A0A",
-            ink: "#FFFFFF",
-            muted: "#A1A1AA",
-            accent: theme.colors.accent,
-            accentSoft: "#141414",
-            border: "#222222",
-          }
-        : {
-            canvas: "#FFFFFF",
-            surface: "#F6F8FB",
-            ink: "#172033",
-            muted: "#657187",
-            accent: theme.colors.accent,
-            accentSoft: "#F1F5F9",
-            border: "#E3E8EF",
-          };
+  const resolvedColors = useMemo(
+    () =>
+      activeColorMode === themeDefaultMode
+        ? theme.colors
+        : activeColorMode === "dark"
+          ? {
+              canvas: "#000000",
+              surface: "#0A0A0A",
+              ink: "#FFFFFF",
+              muted: "#A1A1AA",
+              accent: theme.colors.accent,
+              accentSoft: "#141414",
+              border: "#222222",
+            }
+          : {
+              canvas: "#FFFFFF",
+              surface: "#F6F8FB",
+              ink: "#172033",
+              muted: "#657187",
+              accent: theme.colors.accent,
+              accentSoft: "#F1F5F9",
+              border: "#E3E8EF",
+            },
+    [activeColorMode, themeDefaultMode, theme.colors]
+  );
 
   useEffect(() => {
     if (typeof document === "undefined") return;
@@ -323,7 +331,12 @@ function ThemeCanvas({
             />
           ) : null}
 
-          {theme.occasionBanner ? (
+          {theme.category === "christmas" ? (
+            <>
+              <ChristmasSnowfall />
+              <ChristmasCenterpiece bannerText={theme.occasionBanner} />
+            </>
+          ) : theme.occasionBanner ? (
             <div className="border-b border-line bg-accent-soft px-4 py-2 text-center text-xs font-semibold tracking-wide text-accent">
               <span className="inline-flex items-center gap-1.5">
                 <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />

@@ -66,7 +66,10 @@ export function MediaSlot({ item, imageUrl, className }: MediaSlotProps) {
         src={resolvedUrl}
         alt={item.altText}
         loading="lazy"
-        className="h-full w-full object-cover"
+        draggable={false}
+        onContextMenu={(event) => event.preventDefault()}
+        onDragStart={(event) => event.preventDefault()}
+        className="pointer-events-none h-full w-full select-none object-cover [-webkit-touch-callout:none]"
       />
     );
 
